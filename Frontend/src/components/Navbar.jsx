@@ -36,19 +36,6 @@ export function Navbar() {
       </span>
     </div>
 
-    {/* Search Bar */}
-    <div className="flex-1 max-w-xl mx-8">
-      <div className="relative">
-        <Search className="absolute w-4 h-4 -translate-y-1/2 left-3 top-1/2 text-muted-foreground" />
-        <input type="text" placeholder="Search products, trends..." className="w-full bg-secondary border border-border rounded-xl pl-10 pr-20 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500/40 transition-all" />
-        <div className="absolute flex items-center gap-1 -translate-y-1/2 right-3 top-1/2">
-          <kbd className="px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground bg-muted border border-border rounded-md">
-            ⌘K
-          </kbd>
-        </div>
-      </div>
-    </div>
-
     {/* Right Section */}
     <div className="flex items-center gap-3">
       {/* Theme Toggle */}

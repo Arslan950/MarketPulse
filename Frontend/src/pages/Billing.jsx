@@ -21,23 +21,9 @@ import {
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 
-
 const DEFAULT_PRODUCT_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="22" fill="#0f172a"/><path d="M30 37h60a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8H30a8 8 0 0 1-8-8V45a8 8 0 0 1 8-8Z" fill="#111827" stroke="#334155" stroke-width="4"/><path d="M32 75l17-16 13 12 16-20 20 24H32Z" fill="#10b981" opacity=".78"/><circle cx="45" cy="50" r="6" fill="#f8fafc" opacity=".86"/></svg>'
 )}`;
-
-const hiddenDetailKeys = new Set([
-  '_id',
-  'id',
-  'productId',
-  'productID',
-  'owner',
-  '__v',
-  'productImage',
-  'image',
-  'productName',
-  'name',
-]);
 
 const formatCurrency = (value, options = {}) =>
   new Intl.NumberFormat('en-IN', {
@@ -49,51 +35,11 @@ const formatCurrency = (value, options = {}) =>
 
 const formatReceiptAmount = (value) => `INR ${Number(value || 0).toFixed(2)}`;
 
-
 const getErrorMessage = (error, fallback) => {
   if (error?.response?.status === 401) {
     return 'Your session has expired. Please log in again and try billing once more.';
   }
   return getApiErrorMessage(error, fallback);
-};
-
-const humanizeKey = (key) =>
-  key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-const formatDetailValue = (key, value) => {
-  if (value === null || value === undefined || value === '') return 'Not set';
-
-  const lowerKey = key.toLowerCase();
-
-  if (lowerKey.includes('price') || lowerKey.includes('value') || lowerKey.includes('amount')) {
-    return formatCurrency(value);
-  }
-
-  if (lowerKey.includes('percentage')) {
-    return `${Number(value || 0).toFixed(1)}%`;
-  }
-
-  if (lowerKey.includes('at')) {
-    const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) {
-      return date.toLocaleString([], {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    }
-  }
-
-  if (typeof value === 'object') {
-    return JSON.stringify(value);
-  }
-
-  return String(value);
 };
 
 const extractProducts = (response) => {
@@ -128,15 +74,6 @@ const normalizeProduct = (product) => {
     totalValue: Number(product?.totalValue ?? sellingPrice * stockQuantity),
   };
 };
-
-const getProductDetails = (product) =>
-  Object.entries(product)
-    .filter(([key]) => !hiddenDetailKeys.has(key))
-    .map(([key, value]) => ({
-      key,
-      label: humanizeKey(key),
-      value: formatDetailValue(key, value),
-    }));
 
 const escapePdfText = (value) =>
   String(value ?? '')
@@ -269,39 +206,39 @@ export function Billing() {
   const [lastReceipt, setLastReceipt] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
-const fetchInventory = async ({ silent = false } = {}) => {
-  if (silent) {
-    setIsRefreshing(true);
-  } else {
-    setIsLoading(true);
-  }
+  const fetchInventory = async ({ silent = false } = {}) => {
+    if (silent) {
+      setIsRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
 
-  setLoadError('');
+    setLoadError('');
 
-  try {
-    const response = await api.get('/inventory/products-list');
-    const normalizedProducts = extractProducts(response).map(normalizeProduct);
+    try {
+      const response = await api.get('/inventory/products-list');
+      const normalizedProducts = extractProducts(response).map(normalizeProduct);
 
-    setProducts(normalizedProducts.filter((product) => product.id));
-    setCart((currentCart) =>
-      currentCart
-        .map((cartItem) => {
-          const freshProduct = normalizedProducts.find((product) => product.id === cartItem.id);
-          if (!freshProduct) return null;
-          return {
-            ...freshProduct,
-            quantity: Math.min(cartItem.quantity, freshProduct.stockQuantity),
-          };
-        })
-        .filter((cartItem) => cartItem && cartItem.quantity > 0)
-    );
-  } catch (error) {
-    setLoadError(getErrorMessage(error, 'Unable to fetch inventory items right now.'));
-  } finally {
-    setIsLoading(false);
-    setIsRefreshing(false);
-  }
-};
+      setProducts(normalizedProducts.filter((product) => product.id));
+      setCart((currentCart) =>
+        currentCart
+          .map((cartItem) => {
+            const freshProduct = normalizedProducts.find((product) => product.id === cartItem.id);
+            if (!freshProduct) return null;
+            return {
+              ...freshProduct,
+              quantity: Math.min(cartItem.quantity, freshProduct.stockQuantity),
+            };
+          })
+          .filter((cartItem) => cartItem && cartItem.quantity > 0)
+      );
+    } catch (error) {
+      setLoadError(getErrorMessage(error, 'Unable to fetch inventory items right now.'));
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     fetchInventory();
@@ -435,19 +372,20 @@ const fetchInventory = async ({ silent = false } = {}) => {
     try {
       const response = await api.post('/sales/cart-sell', requestPayload);
       const sale = response?.data?.data || {};
-      const saleItems = Array.isArray(sale.items) && sale.items.length > 0
-        ? sale.items.map((item) => ({
-            productName: item.productName || 'Product',
-            quantity: Number(item.quantitySold ?? item.quantity ?? 0),
-            salePrice: Number(item.salePrice ?? 0),
-            lineTotal: Number(item.quantitySold ?? item.quantity ?? 0) * Number(item.salePrice ?? 0),
-          }))
-        : cart.map((item) => ({
-            productName: item.productName,
-            quantity: item.quantity,
-            salePrice: Number(item.sellingPrice || 0),
-            lineTotal: Number(item.sellingPrice || 0) * item.quantity,
-          }));
+      const saleItems =
+        Array.isArray(sale.items) && sale.items.length > 0
+          ? sale.items.map((item) => ({
+              productName: item.productName || 'Product',
+              quantity: Number(item.quantitySold ?? item.quantity ?? 0),
+              salePrice: Number(item.salePrice ?? 0),
+              lineTotal: Number(item.quantitySold ?? item.quantity ?? 0) * Number(item.salePrice ?? 0),
+            }))
+          : cart.map((item) => ({
+              productName: item.productName,
+              quantity: item.quantity,
+              salePrice: Number(item.sellingPrice || 0),
+              lineTotal: Number(item.sellingPrice || 0) * item.quantity,
+            }));
 
       const receipt = {
         saleId: sale._id || `${Date.now()}`,
@@ -477,7 +415,9 @@ const fetchInventory = async ({ silent = false } = {}) => {
   };
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const lowStockCount = products.filter((product) => product.stockQuantity > 0 && product.stockQuantity <= 5).length;
+  const lowStockCount = products.filter(
+    (product) => product.stockQuantity > 0 && product.stockQuantity <= 5
+  ).length;
 
   return (
     <div className="space-y-7">
@@ -588,101 +528,144 @@ const fetchInventory = async ({ silent = false } = {}) => {
             </Button>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            {isLoading ? (
-              Array.from({ length: 6 }).map((_, index) => (
-                <div key={index} className="rounded-2xl border border-border bg-card p-4">
-                  <div className="h-36 animate-pulse rounded-xl bg-muted/70" />
-                  <div className="mt-4 h-4 w-2/3 animate-pulse rounded bg-muted/70" />
-                  <div className="mt-3 h-3 w-1/2 animate-pulse rounded bg-muted/60" />
-                  <div className="mt-5 grid grid-cols-2 gap-2">
-                    <div className="h-12 animate-pulse rounded-xl bg-muted/60" />
-                    <div className="h-12 animate-pulse rounded-xl bg-muted/60" />
+          <div className="space-y-2.5">
+            {isLoading
+              ? Array.from({ length: 6 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-3"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <div className="h-14 w-14 shrink-0 animate-pulse rounded-xl bg-muted/70" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="h-4 w-1/2 animate-pulse rounded bg-muted/70" />
+                        <div className="h-3 w-1/3 animate-pulse rounded bg-muted/60" />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="h-5 w-16 animate-pulse rounded bg-muted/70" />
+                      <div className="h-9 w-20 animate-pulse rounded-xl bg-muted/60" />
+                    </div>
                   </div>
-                </div>
-              ))
-            ) : null}
+                ))
+              : null}
 
             {!isLoading
               ? filteredProducts.map((product) => {
-                  const details = getProductDetails(product);
                   const cartQuantity = cart.find((item) => item.id === product.id)?.quantity || 0;
                   const isOutOfStock = product.stockQuantity <= 0;
+                  const isLowStock = product.stockQuantity > 0 && product.stockQuantity <= 5;
                   const hasReachedStock = cartQuantity >= product.stockQuantity;
 
                   return (
                     <motion.article
                       key={product.id}
-                      initial={{ opacity: 0, y: 14 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.25 }}
-                      className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-colors hover:border-emerald-500/30"
+                      transition={{ duration: 0.2 }}
+                      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm transition-colors hover:border-emerald-500/30 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="relative aspect-[4/3] bg-secondary/40">
-                        <img
-                          src={product.productImage}
-                          alt={product.productName}
-                          className="h-full w-full object-cover"
-                          onError={(event) => {
-                            event.currentTarget.src = DEFAULT_PRODUCT_IMAGE;
-                          }}
-                        />
-                        <div className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
-                          {product.category}
+                      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary/40">
+                          <img
+                            src={product.productImage}
+                            alt={product.productName}
+                            className="h-full w-full object-cover"
+                            onError={(event) => {
+                              event.currentTarget.src = DEFAULT_PRODUCT_IMAGE;
+                            }}
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="truncate text-sm font-semibold text-foreground sm:text-base">
+                              {product.productName}
+                            </h2>
+                            <span className="rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {product.category}
+                            </span>
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                            <span
+                              className={`font-medium ${
+                                isOutOfStock
+                                  ? 'text-red-500'
+                                  : isLowStock
+                                    ? 'text-amber-500 dark:text-amber-400'
+                                    : 'text-muted-foreground'
+                              }`}
+                            >
+                              {isOutOfStock
+                                ? 'Out of stock'
+                                : isLowStock
+                                  ? `Low stock: ${product.stockQuantity}`
+                                  : `Stock: ${product.stockQuantity}`}
+                            </span>
+
+                            {cartQuantity > 0 ? (
+                              <span className="font-medium text-emerald-500 dark:text-emerald-400">
+                                • {cartQuantity} in cart
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
-                      <div className="space-y-4 p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h2 className="truncate text-base font-semibold text-foreground">
-                              {product.productName}
-                            </h2>
-                            <p className="mt-1 text-sm font-medium text-emerald-500 dark:text-emerald-400">
-                              {formatCurrency(product.sellingPrice)}
+                      <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
+                        <div className="text-left sm:text-right">
+                          <p className="text-base font-semibold text-emerald-500 dark:text-emerald-400">
+                            {formatCurrency(product.sellingPrice)}
+                          </p>
+                          {cartQuantity > 0 ? (
+                            <p className="text-[11px] text-muted-foreground">
+                              Line: {formatCurrency(cartQuantity * product.sellingPrice)}
                             </p>
-                          </div>
-
-                          <Button
-                            type="button"
-                            size="icon-lg"
-                            onClick={() => addToCart(product)}
-                            disabled={isOutOfStock || hasReachedStock}
-                            title={isOutOfStock ? 'Out of stock' : 'Add to cart'}
-                            className="rounded-xl bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-40"
-                          >
-                            <Plus className="h-5 w-5" />
-                          </Button>
+                          ) : null}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="rounded-xl border border-border bg-background/70 px-3 py-2">
-                            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                              Stock
-                            </p>
-                            <p className={`mt-1 text-sm font-semibold ${isOutOfStock ? 'text-red-500' : 'text-foreground'}`}>
-                              {product.stockQuantity}
-                            </p>
-                          </div>
-                          <div className="rounded-xl border border-border bg-background/70 px-3 py-2">
-                            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                              In Cart
-                            </p>
-                            <p className="mt-1 text-sm font-semibold text-foreground">{cartQuantity}</p>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          {details.map((detail) => (
-                            <div key={detail.key} className="min-w-0">
-                              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                {detail.label}
-                              </p>
-                              <p className="mt-1 truncate text-xs font-medium text-foreground" title={detail.value}>
-                                {detail.value}
-                              </p>
+                        <div className="shrink-0">
+                          {cartQuantity > 0 ? (
+                            <div className="flex items-center gap-1 rounded-xl border border-border bg-background p-1">
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                onClick={() => removeFromCart(product.id)}
+                                title="Remove one"
+                                className="h-7 w-7 rounded-lg text-red-500 hover:bg-red-500/10 hover:text-red-400"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </Button>
+                              <span className="min-w-6 text-center text-sm font-semibold text-foreground">
+                                {cartQuantity}
+                              </span>
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                onClick={() => addToCart(product)}
+                                disabled={hasReachedStock}
+                                title={hasReachedStock ? 'Max stock reached' : 'Add one more'}
+                                className="h-7 w-7 rounded-lg text-emerald-500 hover:bg-emerald-500/10 hover:text-emerald-400 disabled:opacity-40"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </Button>
                             </div>
-                          ))}
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => addToCart(product)}
+                              disabled={isOutOfStock}
+                              title={isOutOfStock ? 'Out of stock' : 'Add to cart'}
+                              className="h-9 gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-white hover:bg-emerald-600 disabled:opacity-40"
+                            >
+                              <Plus className="h-4 w-4" />
+                              Add
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </motion.article>
@@ -767,7 +750,10 @@ const fetchInventory = async ({ silent = false } = {}) => {
 
             <div className="space-y-3 border-t border-border pt-5">
               <div className="space-y-2">
-                <label htmlFor="customerPhoneNumber" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <label
+                  htmlFor="customerPhoneNumber"
+                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
                   <Phone className="h-3.5 w-3.5" />
                   Customer Phone Number
                 </label>
@@ -785,7 +771,10 @@ const fetchInventory = async ({ silent = false } = {}) => {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="couponCode" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <label
+                  htmlFor="couponCode"
+                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
                   <BadgePercent className="h-3.5 w-3.5" />
                   Coupon Code
                 </label>
