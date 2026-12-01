@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
+import api from '../lib/axiosInstance';
 import { motion } from 'framer-motion';
 import {
   Search,
@@ -20,9 +20,6 @@ import {
   SelectItem,
 } from '../components/Select';
 
-const CATALOG_API_URL = 'http://localhost:3000/api/v1/catalog';
-const ACCESS_TOKEN_STORAGE_KEY = 'marketpulse-access-token';
-
 const EMPTY_LISTING_FORM = {
   itemName: '',
   category: '',
@@ -38,19 +35,6 @@ const formatCurrency = (value) =>
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(value || 0));
-
-const getRequestConfig = () => {
-  const accessToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-
-  return {
-    withCredentials: true,
-    headers: accessToken
-      ? {
-          Authorization: `Bearer ${accessToken}`,
-        }
-      : {},
-  };
-};
 
 const normalizeCatalogItem = (item) => ({
   id: item?._id ?? '',
@@ -86,7 +70,7 @@ export function ProcurementHub() {
     setLoadError('');
 
     try {
-      const response = await axios.get(`${CATALOG_API_URL}/get-catalog`, getRequestConfig());
+      const response = await api.get('/catalog/get-catalog');
       const items = response?.data?.data?.items ?? [];
       const normalizedProducts = items.map(normalizeCatalogItem);
 
@@ -196,11 +180,9 @@ export function ProcurementHub() {
     setPageMessage(null);
 
     try {
-      const response = await axios.post(
-        `${CATALOG_API_URL}/buy/${selectedProduct.id}`,
-        { quantity: parsedQuantity },
-        getRequestConfig()
-      );
+      const response = await api.post(`/catalog/buy/${selectedProduct.id}`, {
+        quantity: parsedQuantity,
+      });
 
       const remainingStock = Number(
         response?.data?.data?.wholesalerRemainingStock ?? selectedProduct.stock - parsedQuantity
@@ -292,7 +274,7 @@ export function ProcurementHub() {
     setIsAddingItem(true);
 
     try {
-      const response = await axios.post(`${CATALOG_API_URL}/add-item`, payload, getRequestConfig());
+      const response = await api.post('/catalog/add-item', payload);
 
       setListingForm(EMPTY_LISTING_FORM);
       setPageMessage({
@@ -350,11 +332,10 @@ export function ProcurementHub() {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${
-            pageMessage.type === 'success'
+          className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${pageMessage.type === 'success'
               ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
               : 'border-red-500/20 bg-red-500/10 text-red-400'
-          }`}
+            }`}
         >
           <CheckCircle2 className="h-4 w-4" />
           <span>{pageMessage.text}</span>
@@ -456,50 +437,50 @@ export function ProcurementHub() {
 
               {!isLoading && filteredProducts.length > 0
                 ? filteredProducts.map((product) => (
-                    <div
-                      key={product.id}
-                      className="grid gap-4 rounded-2xl border border-border bg-background/60 p-4 lg:grid-cols-[1.2fr,0.8fr,0.7fr,1fr,auto] lg:items-center"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">{product.name}</p>
-                        <p className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">
-                          {product.category}
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Wholesale Price
-                        </p>
-                        <p className="mt-1 text-sm font-medium text-foreground">
-                          {formatCurrency(product.price)}
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Stock
-                        </p>
-                        <p className="mt-1 text-sm font-medium text-foreground">{product.stock} units</p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Supplier
-                        </p>
-                        <p className="mt-1 text-sm font-medium text-foreground">{product.supplier}</p>
-                      </div>
-
-                      <Button
-                        type="button"
-                        onClick={() => handleSelectProduct(product)}
-                        disabled={product.stock === 0}
-                        className="h-10 rounded-xl bg-emerald-500 px-4 text-white hover:bg-emerald-600"
-                      >
-                        {product.stock === 0 ? 'Sold Out' : 'Buy'}
-                      </Button>
+                  <div
+                    key={product.id}
+                    className="grid gap-4 rounded-2xl border border-border bg-background/60 p-4 lg:grid-cols-[1.2fr,0.8fr,0.7fr,1fr,auto] lg:items-center"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">{product.name}</p>
+                      <p className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">
+                        {product.category}
+                      </p>
                     </div>
-                  ))
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Wholesale Price
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-foreground">
+                        {formatCurrency(product.price)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Stock
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-foreground">{product.stock} units</p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Supplier
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-foreground">{product.supplier}</p>
+                    </div>
+
+                    <Button
+                      type="button"
+                      onClick={() => handleSelectProduct(product)}
+                      disabled={product.stock === 0}
+                      className="h-10 rounded-xl bg-emerald-500 px-4 text-white hover:bg-emerald-600"
+                    >
+                      {product.stock === 0 ? 'Sold Out' : 'Buy'}
+                    </Button>
+                  </div>
+                ))
                 : null}
 
               {!isLoading && filteredProducts.length === 0 ? (
@@ -707,7 +688,7 @@ export function ProcurementHub() {
                   />
                 </div>
               </div>
-              
+
               {listingError ? (
                 <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
                   {listingError}

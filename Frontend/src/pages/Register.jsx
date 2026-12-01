@@ -1,256 +1,215 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { AuthField } from '../components/AuthField';
 import { AuthLayout } from '../components/AuthLayout';
+import { getApiErrorMessage } from '../lib/errorHandler';
+import { useAuthStore } from '../store/AuthStore';
+import { API_BASE_URL } from '../lib/axiosInstance';
+import axios from 'axios';
 
-const VERIFICATION_USER_STORAGE_KEY = 'marketpulse-pending-verification-user-id';
-const ACCESS_TOKEN_STORAGE_KEY = 'marketpulse-access-token';
+const PENDING_EMAIL_KEY = 'marketpulse-pending-verification-email';
 
 export function Register() {
   const navigate = useNavigate();
+  const login = useAuthStore((state) => state.login);
+
+  const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
-    phoneNumber: '',
     password: '',
   });
+  const [otp, setOtp] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [registeredUserId, setRegisteredUserId] = useState(
-    () => window.localStorage.getItem(VERIFICATION_USER_STORAGE_KEY) || '',
-  );
-  const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [errorLoginMessage, setErrorLoginMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
-    if (!registeredUserId || isEmailVerified) {
-      return undefined;
+    const savedEmail = sessionStorage.getItem(PENDING_EMAIL_KEY);
+    if (savedEmail) {
+      setFormData((prev) => ({ ...prev, email: savedEmail }));
+      setStep(2);
     }
-
-    let isMounted = true;
-
-    const checkVerificationStatus = async () => {
-      try {
-        const response = await axios.get(
-          `http://localhost:3000/api/v1/auth/verification-status/${registeredUserId}`,
-        );
-        const verified = Boolean(response.data?.data?.isEmailVerified);
-
-        if (!isMounted) {
-          return;
-        }
-
-        if (verified) {
-          setIsEmailVerified(true);
-          setSuccessMessage('Email verified successfully. You can sign in now.');
-          window.localStorage.removeItem(VERIFICATION_USER_STORAGE_KEY);
-        }
-      } catch (error) {
-        if (!isMounted) {
-          return;
-        }
-
-        if (error.response?.status === 400 || error.response?.status === 404) {
-          setRegisteredUserId('');
-          window.localStorage.removeItem(VERIFICATION_USER_STORAGE_KEY);
-        }
-      }
-    };
-
-    checkVerificationStatus();
-
-    const intervalId = window.setInterval(checkVerificationStatus, 3000);
-
-    return () => {
-      isMounted = false;
-      window.clearInterval(intervalId);
-    };
-  }, [registeredUserId, isEmailVerified]);
+  }, []);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-
-    setFormData((currentData) => ({
-      ...currentData,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (event) => {
+  const handleRegister = async (event) => {
     event.preventDefault();
-
-    setRegisteredUserId('');
-    window.localStorage.removeItem(VERIFICATION_USER_STORAGE_KEY);
-    setIsEmailVerified(false);
     setErrorMessage('');
     setSuccessMessage('');
     setIsSubmitting(true);
 
     try {
-      const response = await axios.post(
-        'http://localhost:3000/api/v1/auth/register',
-        formData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-
-      const createdUser = response.data?.data?.user;
-      const createdUserId = createdUser?._id || '';
-      const emailVerified = Boolean(createdUser?.isEmailVerified);
-
-      setRegisteredUserId(createdUserId);
-      setIsEmailVerified(emailVerified);
+      const response = await axios.post(`${API_BASE_URL}/auth/register`, formData);
+      sessionStorage.setItem(PENDING_EMAIL_KEY, formData.email);
       setSuccessMessage(
-        response.data?.message || 'Registration successful. Please check your email for verification.',
+        response.data?.message || 'A 4-digit OTP has been sent to your email.'
       );
-
-      if (createdUserId && !emailVerified) {
-        window.localStorage.setItem(VERIFICATION_USER_STORAGE_KEY, createdUserId);
-      }
+      setStep(2);
     } catch (error) {
-      const validationErrors = error.response?.data?.errors;
-      const firstValidationError =
-        Array.isArray(validationErrors) && validationErrors.length > 0
-          ? Object.values(validationErrors[0])[0]
-          : null;
-
       setErrorMessage(
-        firstValidationError ||
-        error.response?.data?.message ||
-        error.message ||
-        'Unable to register right now. Please try again.',
+        getApiErrorMessage(error, 'Unable to register right now. Please try again.')
       );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const loginData = {
-    "email": formData.email,
-    "password": formData.password
-  }
+  const handleVerifyOTP = async (event) => {
+    event.preventDefault();
+    setErrorMessage('');
+    setIsSubmitting(true);
 
-  const handleGoToSignIn = async () => {
     try {
-      const response = await axios.post(
-        "http://localhost:3000/api/v1/auth/login",
-        loginData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          withCredentials: true,
-        },
-      )
-      const accessToken = response.data?.data?.accessToken;
+      await axios.post(`${API_BASE_URL}/auth/verifyOTP`, {
+        email: formData.email,
+        enteredOTP: otp.trim(),
+      });
 
-      if (accessToken) {
-        window.localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
+      sessionStorage.removeItem(PENDING_EMAIL_KEY);
+
+      if (formData.password) {
+        const result = await login(formData.email, formData.password);
+        if (result.success) {
+          navigate('/get-started');
+          return;
+        }
       }
 
-      navigate(`/get-started`);
+      navigate('/login');
+    } catch (error) {
+      setErrorMessage(
+        getApiErrorMessage(error, 'Invalid or expired OTP. Please try again.')
+      );
+    } finally {
+      setIsSubmitting(false);
     }
-    catch (error) {
-      console.error("Login Error:", error.response?.data || error.message);
-      setErrorLoginMessage(error.response?.data?.message || "Login failed");
-    }
+  };
+
+  const handleChangeEmail = () => {
+    sessionStorage.removeItem(PENDING_EMAIL_KEY);
+    setOtp('');
+    setErrorMessage('');
+    setSuccessMessage('');
+    setStep(1);
   };
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Set up a MarketPulse profile to start tracking retail performance, customer demand, and next-best opportunities."
+      title={step === 1 ? 'Create your account' : 'Verify your email'}
+      subtitle={
+        step === 1
+          ? 'Set up a MarketPulse profile to start tracking retail performance, customer demand, and next-best opportunities.'
+          : `Enter the 4-digit OTP sent to ${formData.email}.`
+      }
       footer={
-        <p className="text-sm text-center text-muted-foreground">
-          Already registered?{' '}
-          <Link to="/login" className="font-semibold text-emerald-500 hover:text-emerald-400">
-            Sign in
-          </Link>
-        </p>
+        step === 1 ? (
+          <p className="text-sm text-center text-muted-foreground">
+            Already registered?{' '}
+            <Link to="/login" className="font-semibold text-emerald-500 hover:text-emerald-400">
+              Sign in
+            </Link>
+          </p>
+        ) : (
+          <p className="text-sm text-center text-muted-foreground">
+            Wrong email?{' '}
+            <button
+              type="button"
+              onClick={handleChangeEmail}
+              className="font-semibold text-emerald-500 hover:text-emerald-400"
+            >
+              Change it here
+            </button>
+          </p>
+        )
       }
     >
-      <form className="space-y-5" onSubmit={handleSubmit}>
-        <AuthField
-          label="Full Name"
-          name="fullName"
-          placeholder="Jhon doe"
-          value={formData.fullName}
-          onChange={handleChange}
-          required
-        />
-        <AuthField
-          label="Email"
-          type="email"
-          name="email"
-          placeholder="gndecProject@company.com"
-          value={formData.email}
-          onChange={handleChange}
-          required
-        />
-        <AuthField
-          label="Phone Number"
-          type="tel"
-          name="phoneNumber"
-          placeholder="+91 6284022564"
-          value={formData.phoneNumber}
-          onChange={handleChange}
-          required
-        />
-        <AuthField
-          label="Password"
-          type="password"
-          name="password"
-          placeholder="Create a strong password"
-          allowPasswordToggle
-          value={formData.password}
-          onChange={handleChange}
-          required
-        />
+      {step === 1 ? (
+        <form className="space-y-5" onSubmit={handleRegister}>
+          <AuthField
+            label="Full Name"
+            name="fullName"
+            placeholder="John Doe"
+            value={formData.fullName}
+            onChange={handleChange}
+            required
+          />
+          <AuthField
+            label="Email"
+            type="email"
+            name="email"
+            placeholder="you@company.com"
+            value={formData.email}
+            onChange={handleChange}
+            required
+          />
+          <AuthField
+            label="Password"
+            type="password"
+            name="password"
+            placeholder="Create a strong password"
+            allowPasswordToggle
+            value={formData.password}
+            onChange={handleChange}
+            required
+          />
 
-        {errorMessage ? (
-          <p className="text-sm text-red-500" aria-live="polite">
-            {errorMessage}
-          </p>
-        ) : null}
+          {errorMessage ? (
+            <p className="text-sm text-red-500" aria-live="polite">
+              {errorMessage}
+            </p>
+          ) : null}
 
-        {successMessage ? (
-          <p className="text-sm text-emerald-500" aria-live="polite">
-            {successMessage}
-          </p>
-        ) : null}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={isSubmitting}
+            className="w-full h-12 text-base font-semibold text-white rounded-2xl bg-emerald-500 hover:bg-emerald-600"
+          >
+            {isSubmitting ? 'Sending OTP...' : 'Send OTP'}
+          </Button>
+        </form>
+      ) : (
+        <form className="space-y-5" onSubmit={handleVerifyOTP}>
+          {successMessage ? (
+            <p className="text-sm text-emerald-500" aria-live="polite">
+              {successMessage}
+            </p>
+          ) : null}
 
-        <Button
-          type="submit"
-          size="lg"
-          disabled={isSubmitting}
-          className="w-full h-12 text-base font-semibold text-white rounded-2xl bg-emerald-500 hover:bg-emerald-600"
-        >
-          {isSubmitting ? 'Creating Account...' : 'Send Verification Email'}
-        </Button>
+          <AuthField
+            label="4-Digit OTP"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={4}
+            placeholder="1234"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            required
+          />
 
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          disabled={!isEmailVerified}
-          onClick={handleGoToSignIn}
-          className="w-full h-12 text-base font-semibold rounded-2xl"
-        >
-          Get Started
-        </Button>
+          {errorMessage ? (
+            <p className="text-sm text-red-500" aria-live="polite">
+              {errorMessage}
+            </p>
+          ) : null}
 
-        {!isEmailVerified && successMessage ? (
-          <p className="text-xs text-center text-muted-foreground">
-            The Get started button will unlock automatically after your email is verified.
-          </p>
-        ) : null}
-      </form>
+          <Button
+            type="submit"
+            size="lg"
+            disabled={isSubmitting || otp.length !== 4}
+            className="w-full h-12 text-base font-semibold text-white rounded-2xl bg-emerald-500 hover:bg-emerald-600"
+          >
+            {isSubmitting ? 'Verifying...' : 'Verify & Continue'}
+          </Button>
+        </form>
+      )}
     </AuthLayout>
   );
 }

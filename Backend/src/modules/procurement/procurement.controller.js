@@ -1,8 +1,8 @@
-import { WholeSaler } from "../models/wholesaler.model.js";
-import { Product } from "../models/product.model.js"
-import { ApiResponse } from "../utils/api-response.js"
-import { ApiError } from "../utils/api-error.js"
-import { asyncHandler } from "../utils/async-handler.js"
+import { WholeSaler } from "./wholesaler.model.js";
+import { Product } from "../inventory/product.model.js"
+import { ApiResponse } from "../../utils/api-response.js"
+import { ApiError } from "../../utils/api-error.js"
+import { asyncHandler } from "../../utils/async-handler.js"
 
 const addItems = asyncHandler(async (req, res) => {
     const { itemName, category, unitsAvailable, supplierName, wholesalePrice } = req.body;
@@ -27,7 +27,7 @@ const addItems = asyncHandler(async (req, res) => {
     });
 
     if (!wholeSaler) {
-        throw ApiError(449, "Something went wrong while adding item in Catalog");
+        throw new ApiError(449, "Something went wrong while adding item in Catalog");
     }
 
     await wholeSaler.save({ validateBeforeSave: false });
@@ -62,7 +62,7 @@ const updateAfterBuy = asyncHandler(async (req, res) => {
 
 
     if (!itemID) {
-        throw ApiError(404, "Item Id was not found in URL")
+        throw new ApiError(404, "Item Id was not found in URL")
     }
 
     const wholeSalerItem = await WholeSaler.findById(itemID)

@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import api from '../lib/axiosInstance';
+import { getApiErrorMessage } from '../lib/errorHandler';
 import { motion } from 'framer-motion';
 import { TrendingUp, PieChart, Package, RefreshCw } from 'lucide-react';
 import { ProfitDonut } from '../components/ProfitDonut';
 import { LowStockChart } from '../components/LowStockChart';
-
-const SALES_API_URL = 'http://localhost:3000/api/v1/sales';
 
 const EMPTY_STATS = {
   todaysRevenue: 0,
@@ -31,9 +30,7 @@ export function DashBoard() {
     setIsLoading(true);
 
     try {
-      const response = await axios.get(`${SALES_API_URL}/dashboard-stats`, {
-        withCredentials: true,
-      });
+      const response = await api.get('/sales/dashboard-stats');
 
       const payload = response?.data?.data ?? EMPTY_STATS;
 
@@ -43,7 +40,7 @@ export function DashBoard() {
         lowStockItems: Array.isArray(payload.lowStockItems) ? payload.lowStockItems : [],
       });
     } catch (error) {
-      setLoadError(error?.response?.data?.message || 'Unable to load dashboard insights right now.');
+      setLoadError(getApiErrorMessage(error, 'Unable to load dashboard insights right now.'));
     } finally {
       setIsLoading(false);
     }
@@ -178,7 +175,7 @@ export function DashBoard() {
         </motion.div>
       </div>
 
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}

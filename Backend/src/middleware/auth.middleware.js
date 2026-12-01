@@ -1,5 +1,6 @@
-import { User } from "../models/user.models.js";
+import { User } from "../modules/auth/user.model.js";
 import { ApiError } from "../utils/api-error.js";
+import { env } from "../config/env.js";
 import jwt from "jsonwebtoken";
 import { asyncHandler } from "../utils/async-handler.js";
 
@@ -11,8 +12,8 @@ export const verifyToken = asyncHandler(async (req, res, next) => {
     }
 
     try {
-        const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
-        const user = await User.findById(decodedToken?._id).select("-password -refreshToken -emailVerificationToken -emailVerificationExpires");
+        const decodedToken = jwt.verify(token, env.accessTokenSecret);
+        const user = await User.findById(decodedToken?._id).select("-password -refreshToken");
 
         if (!user) {
             throw new ApiError(401, "Invalid access Token");

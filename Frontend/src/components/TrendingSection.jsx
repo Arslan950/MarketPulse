@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChevronDown,
@@ -10,9 +9,10 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { Button } from './Button';
+import api from '../lib/axiosInstance';
+import { getApiErrorMessage } from '../lib/errorHandler';
+import { useAuthStore } from '../store/AuthStore';
 
-const TREND_SUGGESTION_API_URL = 'http://localhost:3000/api/v1/ai/trend-suggestion';
-const ACCESS_TOKEN_STORAGE_KEY = 'marketpulse-access-token';
 const TREND_CACHE_STORAGE_KEY = 'marketpulse-daily-trend-cache';
 
 const getLocalDayKey = (date = new Date()) => {
@@ -30,16 +30,16 @@ const getTimeUntilNextMidnight = () => {
   return Math.max(nextMidnight.getTime() - Date.now(), 1000);
 };
 
-// 1. UPDATED: Require current token to validate ownership
-const readTrendCache = (currentToken) => {
+const readTrendCache = (currentUserId) => {
+  if (!currentUserId) return null;
+
   try {
     const cachedValue = window.localStorage.getItem(TREND_CACHE_STORAGE_KEY);
     if (!cachedValue) return null;
 
     const parsedCache = JSON.parse(cachedValue);
 
-    // If the cache belongs to a different user, clear it and return null
-    if (parsedCache.userToken !== currentToken) {
+    if (parsedCache.userId !== currentUserId) {
       window.localStorage.removeItem(TREND_CACHE_STORAGE_KEY);
       return null;
     }
@@ -53,13 +53,12 @@ const readTrendCache = (currentToken) => {
   }
 };
 
-// 2. UPDATED: Save the user's token alongside the cache
-const writeTrendCache = (items, currentToken) => {
+const writeTrendCache = (items, currentUserId) => {
   const nextCache = {
     items,
     dayKey: getLocalDayKey(),
     fetchedAt: new Date().toISOString(),
-    userToken: currentToken, // Bind cache to this specific user
+    userId: currentUserId,
   };
 
   window.localStorage.setItem(TREND_CACHE_STORAGE_KEY, JSON.stringify(nextCache));
@@ -67,15 +66,8 @@ const writeTrendCache = (items, currentToken) => {
   return nextCache;
 };
 
-const getRequestConfig = (signal) => {
-  const accessToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-
-  return {
-    signal,
-    withCredentials: true,
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-  };
-};
+const isCanceledRequest = (error) =>
+  error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED';
 
 const getTrendSuggestions = (response) => {
   const suggestions = response?.data?.data?.finalData;
@@ -83,7 +75,7 @@ const getTrendSuggestions = (response) => {
 };
 
 const getErrorMessage = (error) => {
-  if (axios.isCancel(error) || error?.name === 'CanceledError') {
+  if (isCanceledRequest(error)) {
     return '';
   }
 
@@ -95,7 +87,7 @@ const getErrorMessage = (error) => {
     return 'Set up your business profile first so we can tailor product trends to your market.';
   }
 
-  return error?.response?.data?.message || "Unable to load today's trend suggestions right now.";
+  return getApiErrorMessage(error, "Unable to load today's trend suggestions right now.");
 };
 
 const formatRefreshTime = (isoString) => {
@@ -118,6 +110,8 @@ const getProductInitials = (name = '') =>
     .join('') || 'MP';
 
 export function TrendingSection() {
+  const userId = useAuthStore((state) => state.user?._id);
+
   const [products, setProducts] = useState([]);
   const [expandedReason, setExpandedReason] = useState(null);
   const [imageErrors, setImageErrors] = useState({});
@@ -126,9 +120,9 @@ export function TrendingSection() {
   const [lastRefreshedAt, setLastRefreshedAt] = useState('');
 
   useEffect(() => {
-    // 3. UPDATED: Get current token and pass it to cache readers/writers
-    const currentToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-    const cachedTrends = readTrendCache(currentToken);
+    if (!userId) return undefined;
+
+    const cachedTrends = readTrendCache(userId);
     const hasCachedItems = Boolean(cachedTrends?.items?.length);
 
     if (hasCachedItems) {
@@ -146,12 +140,10 @@ export function TrendingSection() {
       setLastRefreshedAt(cache.fetchedAt || '');
       setErrorMessage('');
       setIsLoading(false);
-    }
+    };
 
     const fetchTrendSuggestions = async ({ force = false } = {}) => {
-      const latestToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-      const latestCache = readTrendCache(latestToken);
-      
+      const latestCache = readTrendCache(userId);
       const hasFreshCache =
         Boolean(latestCache?.items?.length) && latestCache.dayKey === getLocalDayKey();
 
@@ -171,10 +163,9 @@ export function TrendingSection() {
       }
 
       try {
-        const response = await axios.get(
-          TREND_SUGGESTION_API_URL,
-          getRequestConfig(activeController.signal),
-        );
+        const response = await api.get('/ai/trend-suggestion', {
+          signal: activeController.signal,
+        });
 
         const fetchedProducts = getTrendSuggestions(response);
 
@@ -182,7 +173,7 @@ export function TrendingSection() {
           throw new Error('No trend suggestions received from the backend.');
         }
 
-        const nextCache = writeTrendCache(fetchedProducts, latestToken);
+        const nextCache = writeTrendCache(fetchedProducts, userId);
 
         if (!isMounted) return;
 
@@ -194,12 +185,11 @@ export function TrendingSection() {
         );
         applyCacheToState(nextCache);
       } catch (error) {
-        if (!isMounted || axios.isCancel(error) || error?.name === 'CanceledError') {
+        if (!isMounted || isCanceledRequest(error)) {
           return;
         }
 
-        const nextErrorMessage = getErrorMessage(error);
-        setErrorMessage(nextErrorMessage);
+        setErrorMessage(getErrorMessage(error));
         setIsLoading(false);
       }
     };
@@ -225,7 +215,7 @@ export function TrendingSection() {
         window.clearTimeout(midnightTimeoutId);
       }
     };
-  }, []);
+  }, [userId]);
 
   return (
     <section className="space-y-6">
@@ -366,11 +356,10 @@ export function TrendingSection() {
                         currentProduct === product.productName ? null : product.productName,
                       )
                     }
-                    className={`h-11 w-full rounded-2xl text-sm font-semibold transition-all ${
-                      isExpanded
+                    className={`h-11 w-full rounded-2xl text-sm font-semibold transition-all ${isExpanded
                         ? 'bg-emerald-500 text-white hover:bg-emerald-600'
                         : 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300'
-                    }`}
+                      }`}
                   >
                     <span>{isExpanded ? 'Hide reasoning' : 'Reasoning'}</span>
                     {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

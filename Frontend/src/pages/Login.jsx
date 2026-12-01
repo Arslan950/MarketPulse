@@ -1,75 +1,35 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { AuthField } from '../components/AuthField';
 import { AuthLayout } from '../components/AuthLayout';
-import { useLoggedInStatus } from '../store/LoginStatus';
-
-const ACCESS_TOKEN_STORAGE_KEY = 'marketpulse-access-token';
+import { useAuthStore } from '../store/AuthStore';
 
 export function Login() {
-
-  const { isLoggedIn, changeStatus } = useLoggedInStatus();
-
+  const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-  });
+
+  const [formData, setFormData] = useState({ email: '', password: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-
-  useEffect(() => {
-    if (isLoggedIn) {
-      navigate('/dashboard');
-    }
-  }, [isLoggedIn, navigate]);
-
   const handleChange = (event) => {
     const { name, value } = event.target;
-
-    setFormData((currentData) => ({
-      ...currentData,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-
     setErrorMessage('');
     setIsSubmitting(true);
 
     try {
-      const response = await axios.post('http://localhost:3000/api/v1/auth/login', formData, {
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        withCredentials: true,
-      });
-
-      const accessToken = response.data?.data?.accessToken;
-
-      if (accessToken) {
-        window.localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
+      const result = await login(formData.email, formData.password);
+      if (result.success) {
+        navigate('/dashboard');
+      } else {
+        setErrorMessage(result.message);
       }
-      changeStatus();
-      navigate('/dashboard');
-    } catch (error) {
-      const validationErrors = error.response?.data?.errors;
-      const firstValidationError =
-        Array.isArray(validationErrors) && validationErrors.length > 0
-          ? Object.values(validationErrors[0])[0]
-          : null;
-
-      setErrorMessage(
-        firstValidationError ||
-        error.response?.data?.message ||
-        error.message ||
-        'Unable to log in right now. Please try again.',
-      );
     } finally {
       setIsSubmitting(false);
     }
@@ -111,7 +71,7 @@ export function Login() {
 
         {errorMessage ? (
           <p className="text-sm text-red-500" aria-live="polite">
-            {errorMessage + " either password is incorrect or user do not exits"}
+            {errorMessage}
           </p>
         ) : null}
 

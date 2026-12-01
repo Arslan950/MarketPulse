@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
-import { Sale } from "../models/sale.model.js";
-import { Product } from "../models/product.model.js";
-import { ApiResponse } from "../utils/api-response.js";
-import { ApiError } from "../utils/api-error.js";
-import { asyncHandler } from "../utils/async-handler.js";
+import { Sale } from "./sale.model.js";
+import { Product } from "../inventory/product.model.js";
+import { ApiResponse } from "../../utils/api-response.js";
+import { ApiError } from "../../utils/api-error.js";
+import { asyncHandler } from "../../utils/async-handler.js";
 
 const cartSell = asyncHandler(async (req, res) => {
 

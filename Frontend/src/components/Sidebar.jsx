@@ -4,7 +4,7 @@ import { TrendingUp, Package, Brain, ShoppingCart, PanelLeftClose, PanelLeftOpen
 import { motion } from 'framer-motion';
 import { useSidebar } from './SidebarContext';
 import { Avatar, AvatarFallback, AvatarImage } from './Avatar';
-import { useAuthStore } from '../store/UserInfo';
+import { useAuthStore } from '../store/AuthStore.js';
 
 const navItems = [
   {

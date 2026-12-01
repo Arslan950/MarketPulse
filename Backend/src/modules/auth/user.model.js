@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose"
+import { env } from "../../config/env.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -17,11 +18,6 @@ const UserSchema = new Schema({
         lowercase: true,
         match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, 'Please fill a valid email address']
     },
-    phoneNumber: {
-        type: String,
-        required: [true, 'Phone number is required'],
-        trim: true
-    },
     password: {
         type: String,
         required: [true, 'Password is required'],
@@ -34,12 +30,6 @@ const UserSchema = new Schema({
     refreshToken: {
         type: String,
     },
-    emailVerificationToken: {
-        type: String
-    },
-    emailVerificationExpires: {
-        type: Date
-    },
     resetPasswordToken: {
         type: String
     },
@@ -50,14 +40,10 @@ const UserSchema = new Schema({
     timestamps: true
 });
 
-UserSchema.pre("save", async function (next) {
-    if (!this.isModified("password")) { return }
-
-    this.password = await bcrypt.hash(this.password, 10);
-
-});
-
 UserSchema.methods.isPasswordCorrect = async function (password) {
+    if (!this.password) {
+        return false;
+    }
     return await bcrypt.compare(password, this.password);
 };
 
@@ -65,11 +51,11 @@ UserSchema.methods.generateAccessToken = function () {
     return jwt.sign(
         {
             _id: this._id,
-            email: this.email
+            email: this.email,
         },
-        process.env.ACCESS_TOKEN_SECRET,
-        { expiresIn: process.env.ACCESS_TOKEN_EXPIRY }
-    )
+        env.accessTokenSecret,
+        { expiresIn: env.accessTokenExpiry }
+    );
 };
 
 UserSchema.methods.generateRefreshToken = function () {
@@ -77,9 +63,9 @@ UserSchema.methods.generateRefreshToken = function () {
         {
             _id: this._id,
         },
-        process.env.REFRESH_TOKEN_SECRET,
-        { expiresIn: process.env.REFRESH_TOKEN_EXPIRY }
-    )
+        env.refreshTokenSecret,
+        { expiresIn: env.refreshTokenExpiry }
+    );
 };
 
 UserSchema.methods.generateTemporaryToken = function () {

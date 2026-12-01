@@ -1,56 +1,53 @@
 import Mailgen from "mailgen";
-import nodemailer from "nodemailer";
+import { BrevoClient } from "@getbrevo/brevo";
+import { ApiError } from "./api-error.js";
+import { env } from "../config/env.js";
+
 
 const sendEmail = async (options) => {
     const mailGenerator = new Mailgen({
         theme: "default",
         product: {
             name: "MarketPulse",
-            link: "https://localhost:5173"
+            link: env.frontendUrl
         }
     })
 
     const emailTextual = mailGenerator.generatePlaintext(options.mailgenContent);
     const emailHTML = mailGenerator.generate(options.mailgenContent);
 
-    const transport = nodemailer.createTransport({
-        host: "sandbox.smtp.mailtrap.io",
-        port: 2525,
-        auth: {
-            user: process.env.MAIL_SMTP_USER ,
-            pass: process.env.MAIL_SMTP_PASS ,
-        }
-    });
-
-    const mail = {
-        from: "teamMarketPulse@example.com",
-        to: options.email,
-        subject: options.subject,
-        text: emailTextual,
-        html: emailHTML,
-    }
-
     try {
-        await transport.sendMail(mail)
-    } catch (error) {
-        console.error("Something went wrong ", error);
-    }
+        const brevo = new BrevoClient({
+            apiKey: env.brevoApiKey,
+        })
 
+        const result = await brevo.transactionalEmails.sendTransacEmail({
+            subject: options.subject,
+            htmlContent: emailHTML,
+            sender: {
+                name: "Team MarketPulse",
+                email: env.mailFrom,
+            },
+            to: [
+                {
+                    email: options.email
+                }
+            ]
+        });
+    } catch (error) {
+        console.error("Brevo sendEmail error:", error?.body || error?.response?.data || error);
+        throw new ApiError(500,"Failed to send email")
+    }
 }
 
 
-const emailVerificationMail = (username, verificationUrl) => {
+const emailVerificationMail = (username, otp) => {
     return {
         body: {
             name: username,
-            intro: "Welcome to MarketPulse ! Excited to have you on board ",
-            action: {
-                instructions: "To verify yourself as user please click the following button",
-                button: {
-                    color: "#10b981",
-                    text: "Verify",
-                    link: verificationUrl
-                },
+            dictionary: {
+                "Your OTP Code": otp,
+                "Expires in": "10 minutes"
             },
             outro: "If you need help, please reply back to this email"
         }

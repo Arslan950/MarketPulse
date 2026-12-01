@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
-import axios from 'axios';
+import api from '../lib/axiosInstance';
+import { getApiErrorMessage } from '../lib/errorHandler';
 import { motion } from 'framer-motion';
 import { Building2, Globe, Mail, Phone, User, Edit2, Save, X, Camera, MapPin, Layers2 } from 'lucide-react'; 
 import { Avatar, AvatarFallback, AvatarImage } from '../components/Avatar';
-import { useAuthStore } from "../store/UserInfo.js";
+import { useAuthStore } from '../store/AuthStore.js';
+
 import {
   Select,
   SelectTrigger,
@@ -189,14 +191,7 @@ export function Profile() {
         category: editForm.category,
       };
 
-      const response = await axios.patch(
-        'http://localhost:3000/api/v1/business/edit-info', 
-        payload,
-        {
-          withCredentials: true,
-          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-        }
-      );
+      const response = await api.patch('/business/edit-info', payload);
 
       const updatedBusiness =
         response.data?.data?.business ||
@@ -214,7 +209,7 @@ export function Profile() {
       setIsEditing(false);
       
     } catch (error) {
-      alert(error.response?.data?.message || 'Failed to update business profile');
+      alert(getApiErrorMessage(error, 'Failed to update business profile'));
     } finally {
       setIsSaving(false);
     }
@@ -321,10 +316,9 @@ export function Profile() {
             <h2 className="text-xl font-semibold text-foreground">Personal Information</h2>
             {isEditing && <p className="text-xs text-muted-foreground mt-1">Personal information cannot be edited here.</p>}
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <ProfileField icon={User} label="Full Name" value={profile.fullName} />
             <ProfileField icon={Mail} label="Email Address" value={profile.email} />
-            <ProfileField icon={Phone} label="Phone Number" value={profile.phone} />
           </div>
         </motion.section>
 

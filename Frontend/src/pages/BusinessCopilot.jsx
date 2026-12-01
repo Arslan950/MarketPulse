@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import axios from 'axios';
+import api from '../lib/axiosInstance';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BarChart3,
@@ -16,9 +16,6 @@ import {
 import { Button } from '../components/Button';
 import { Avatar, AvatarFallback } from '../components/Avatar';
 
-const COPILOT_API_URL = 'http://localhost:3000/api/v1/ai/copilot';
-const COPILOT_NEWCHAt_API_URL = 'http://localhost:3000/api/v1/ai/new-chat';
-const ACCESS_TOKEN_STORAGE_KEY = 'marketpulse-access-token';
 
 const starterPrompts = [
   { label: 'How can I increase my sales this quarter?', icon: TrendingUp },
@@ -36,15 +33,6 @@ const createMessage = (role, content, id = `${Date.now()}-${Math.random().toStri
   timestamp: new Date(),
 });
 
-const getRequestConfig = () => {
-  const accessToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-  return {
-    withCredentials: true,
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-  };
-};
-
-// Updated to match your exact backend response
 const getCopilotReply = (response) => response?.data?.data?.responseMessage?.trim() || '';
 
 const getErrorReply = (error) => {
@@ -111,11 +99,7 @@ export function BusinessCopilot() {
     setIsTyping(true);
 
     try {
-      const response = await axios.post(
-        COPILOT_API_URL,
-        { prompt: trimmedPrompt },
-        getRequestConfig()
-      );
+      const response = await api.post('/ai/copilot', { prompt: trimmedPrompt });
 
       if (chatSessionRef.current !== sessionId) return;
 
@@ -139,11 +123,7 @@ export function BusinessCopilot() {
 
   const handleNewChat = async () => {
     try {
-      await axios.get(
-        COPILOT_NEWCHAt_API_URL,
-        getRequestConfig(),
-      );
-
+      await api.get('/ai/new-chat');
       chatSessionRef.current += 1;
       setMessages([]);
       setInput('');
@@ -163,7 +143,6 @@ export function BusinessCopilot() {
     }
   };
 
-  // Show suggestions when there are no messages
   const showSuggestions = messages.length === 0 && !isTyping;
 
   return (

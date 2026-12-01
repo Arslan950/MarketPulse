@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { verifyToken } from "../middleware/auth.middleware.js";
-import { getDashboardStats, quickSell , cartSell} from "../controllers/sales.controller.js";
+import { verifyToken } from "../../middleware/auth.middleware.js";
+import { getDashboardStats, quickSell , cartSell} from "./sales.controller.js";
 
 const router = Router();
 

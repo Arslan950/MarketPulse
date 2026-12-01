@@ -1,6 +1,6 @@
 import {Router} from  "express";
-import { verifyToken } from "../middleware/auth.middleware.js";
-import { clearCopilotHistory , businessCopilot , priceSuggestion, trendingItemsSuggestion } from "../controllers/ai.controller.js";
+import { verifyToken } from "../../middleware/auth.middleware.js";
+import { clearCopilotHistory , businessCopilot , priceSuggestion, trendingItemsSuggestion } from "./ai.controller.js";
 
 const router = Router();
 

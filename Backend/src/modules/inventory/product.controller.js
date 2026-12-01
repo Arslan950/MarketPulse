@@ -1,13 +1,15 @@
-import { Product } from "../models/product.model.js"
-import { ApiResponse } from "../utils/api-response.js"
-import { ApiError } from "../utils/api-error.js"
-import { asyncHandler } from "../utils/async-handler.js"
+import { Product } from "./product.model.js"
+import { ApiResponse } from "../../utils/api-response.js"
+import { ApiError } from "../../utils/api-error.js"
+import { asyncHandler } from "../../utils/async-handler.js"
 
 const addProduct = asyncHandler(async (req, res) => {
     const { productName, productImage, category, costPrice, sellingPrice, stockQuantity } = req.body;
 
     const existingProduct = await Product.findOne({
-        $and: [{ productName }, { category }]
+        owner: req.user._id,
+        productName,
+        category
     });
 
     if (existingProduct) {
@@ -104,15 +106,15 @@ const updateProductInfo = asyncHandler(async (req, res) => {
 
     const updatedProduct = await Product.findOneAndUpdate(
         {
-            _id : productId,
-            owner : req.user._id
+            _id: productId,
+            owner: req.user._id
         },
         {
-            $set : updateData
+            $set: updateData
         },
         {
-            returnDocument : "after",
-            runValidators : true
+            returnDocument: "after",
+            runValidators: true
         }
     );
 
@@ -122,7 +124,7 @@ const updateProductInfo = asyncHandler(async (req, res) => {
 
     updatedProduct.profitPercentage = updatedProduct.calculateProfit();
     updatedProduct.totalValue = updatedProduct.calculateTotalValue();
-    
+
     await updatedProduct.save({ validateBeforeSave: false });
 
     return res

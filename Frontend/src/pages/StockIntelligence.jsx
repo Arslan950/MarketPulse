@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
+import api from '../lib/axiosInstance';
 import { motion } from 'framer-motion';
 import {
   Package,
@@ -25,9 +25,6 @@ import { Input } from '../components/Input';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/Table';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/Select';
 
-const INVENTORY_API_URL = 'http://localhost:3000/api/v1/inventory';
-const AI_API_URL = 'http://localhost:3000/api/v1/ai';
-const SALES_API_URL = 'http://localhost:3000/api/v1/sales';
 
 const DEFAULT_PRODUCT_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="24" fill="#0f172a"/><path d="M31 37h58a8 8 0 0 1 8 8v30a8 8 0 0 1-8 8H31a8 8 0 0 1-8-8V45a8 8 0 0 1 8-8Z" fill="#111827" stroke="#334155" stroke-width="4"/><path d="M32 74l18-17 14 13 15-19 18 23H32Z" fill="#10b981" opacity=".75"/><circle cx="45" cy="49" r="6" fill="#f8fafc" opacity=".85"/></svg>'
@@ -152,9 +149,7 @@ export function StockIntelligence() {
     if (!silent) setIsLoading(true);
     setLoadError('');
     try {
-      const response = await axios.get(`${INVENTORY_API_URL}/products-list`, {
-        withCredentials: true,
-      });
+      const response = await api.get('/inventory/products-list');
       const products = response?.data?.data?.products ?? [];
       setInventory(products.map(normalizeProduct));
     } catch (error) {
@@ -325,16 +320,12 @@ export function StockIntelligence() {
     setIsSuggestingPrice(true);
 
     try {
-      const response = await axios.post(
-        `${AI_API_URL}/price-suggestion`,
-        {
-          productName: formData.productName.trim(),
-          costPrice: Number(formData.costPrice),
-          quantity: Number(formData.stockQuantity),
-          userInstruction: formData.userInstruction.trim() || undefined,
-        },
-        { withCredentials: true }
-      );
+      const response = await api.post('/ai/price-suggestion', {
+        productName: formData.productName.trim(),
+        costPrice: Number(formData.costPrice),
+        quantity: Number(formData.stockQuantity),
+        userInstruction: formData.userInstruction.trim() || undefined,
+      });
 
       const message = response?.data?.data?.responseMessage ?? '';
       setPriceSuggestion(message);
@@ -401,13 +392,9 @@ export function StockIntelligence() {
 
     try {
       if (panelMode === 'edit' && editingProductId) {
-        await axios.patch(`${INVENTORY_API_URL}/update-product/${editingProductId}`, payload, {
-          withCredentials: true,
-        });
+        await api.patch(`/inventory/update-product/${editingProductId}`, payload);
       } else {
-        await axios.post(`${INVENTORY_API_URL}/add-product`, payload, {
-          withCredentials: true,
-        });
+        await api.post('/inventory/add-product', payload);
       }
 
       await fetchInventory({ silent: true });
@@ -431,9 +418,7 @@ export function StockIntelligence() {
     setPageMessage(null);
 
     try {
-      await axios.delete(`${INVENTORY_API_URL}/remove-product/${product.id}`, {
-        withCredentials: true,
-      });
+      await api.delete(`/inventory/remove-product/${product.id}`);
 
       setInventory((currentInventory) => currentInventory.filter((item) => item.id !== product.id));
 
@@ -498,16 +483,10 @@ export function StockIntelligence() {
     setPageMessage(null);
 
     try {
-      await axios.post(
-        `${SALES_API_URL}/sell`,
-        {
-          productId: quickSellProduct.id,
-          quantitySold: parsedQuantity,
-        },
-        {
-          withCredentials: true,
-        }
-      );
+      await api.post('/sales/sell', {
+        productId: quickSellProduct.id,
+        quantitySold: parsedQuantity,
+      });
 
       await fetchInventory({ silent: true });
       setPageMessage({
@@ -632,8 +611,8 @@ export function StockIntelligence() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           className={`rounded-2xl border px-4 py-3 text-sm ${pageMessage.type === 'success'
-              ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-              : 'border-red-500/20 bg-red-500/10 text-red-400'
+            ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+            : 'border-red-500/20 bg-red-500/10 text-red-400'
             }`}
         >
           {pageMessage.text}

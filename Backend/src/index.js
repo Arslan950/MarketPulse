@@ -1,18 +1,24 @@
-import 'dotenv/config';
-import dotenv from "dotenv"
-import app from "./app.js";
+import { env } from "./config/env.js";
+import app from "./app.js"
 import connectDB from "./db/server.js";
 
-const port = process.env.PORT;
+process.on("uncaughtException", (err) => {
+    console.error("Uncaught Exception:", err);
+    process.exit(1);
+});
 
+process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled Rejection:", reason);
+    process.exit(1);
+});
 
 connectDB()
-  .then(() => {
-    app.listen(port, () => {
-      console.log(`Example app listening on port http://localhost:${port}`)
+    .then(async () => {
+        app.listen(env.port, () => {
+            console.log(`http://localhost:${env.port}`);
+        })
     })
-  })
-  .catch((err) => {
-    console.log("❌ Connection Failed", err);
-    process.exit(1);
-  })
+    .catch((error) => {
+        console.error(`DB connection failed : ${error}`)
+        process.exit(1);
+    })

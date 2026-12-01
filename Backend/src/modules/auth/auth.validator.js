@@ -17,13 +17,6 @@ const userRegistrationValidator = () => {
             .withMessage("Please provide a valid email address")
             .normalizeEmail(),
 
-        body("phoneNumber")
-            .trim()
-            .notEmpty()
-            .withMessage("Phone number is required")
-            .isMobilePhone()
-            .withMessage("Please provide a valid phone number"),
-
         body("password")
             .trim()
             .notEmpty()
@@ -75,43 +68,31 @@ const userResetForgotPasswordValidator = () => {
     ]
 };
 
-const businessSetupValidator = () => {
+const userOTPValidator = () => {
     return [
-        body("businessName")
+        body("email")
             .trim()
             .notEmpty()
-            .withMessage("Business name is required")
-            .isLength({ min: 2, max: 100 })
-            .withMessage("Business name must be between 2 and 100 characters"),
+            .withMessage("Email is required")
+            .isEmail()
+            .withMessage("Please provide a valid email address")
+            .normalizeEmail(),
 
-        body("description")
+        body("enteredOTP")
             .trim()
             .notEmpty()
-            .withMessage("Business description is required")
-            .isLength({ min: 4 })
-            .withMessage("Description should be at least 10 characters to be useful for the LLM"),
-
-        body("website")
-            .optional({ checkFalsy: true })
-            .trim(),
-
-        body("profilePicture")
-            .optional({ checkFalsy: true })
-            .trim(),
-        
-        body("location")
-            .optional({ checkFalsy: true })
-            .trim()
-            .isString()
-            .withMessage("Location must be a string")
+            .withMessage("OTP is required")
+            .isLength({ min: 4, max: 4 })
+            .withMessage("OTP must be exactly 4 digits long")
+            .isNumeric()
+            .withMessage("OTP must contain only digits"),
     ];
 };
-
 
 export {
     userRegistrationValidator,
     userLoginValidator,
     userForgotPasswordValidator,
     userResetForgotPasswordValidator,
-    businessSetupValidator
+    userOTPValidator,
 }

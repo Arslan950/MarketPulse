@@ -4,6 +4,8 @@ import axios from 'axios';
 import { Button } from '../components/Button';
 import { AuthField } from '../components/AuthField';
 import { AuthLayout } from '../components/AuthLayout';
+import { getApiErrorMessage } from '../lib/errorHandler';
+import { API_BASE_URL } from '../lib/axiosInstance';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -13,22 +15,20 @@ export function ForgotPassword() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    
+
     setError('');
     setMessage('');
     setIsLoading(true);
 
     try {
-     
-      const response = await axios.post('http://localhost:3000/api/v1/auth/forgot-password', { 
-        email 
-      });
+
+      const response = await axios.post(`${API_BASE_URL}/auth/forgot-password`, { email });
 
       setMessage(response.data.message || 'If an account exists with that email, a reset link has been sent.');
-      setEmail(''); 
-      
+      setEmail('');
+
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Something went wrong. Please try again.');
+      setError(getApiErrorMessage(err, 'Something went wrong. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -48,14 +48,14 @@ export function ForgotPassword() {
       }
     >
       <form className="space-y-5" onSubmit={handleSubmit}>
-        
+
         {error && <div className="p-3 text-sm text-red-500 rounded-lg bg-red-50">{error}</div>}
         {message && <div className="p-3 text-sm rounded-lg text-emerald-600 bg-emerald-50">{message}</div>}
 
-        <AuthField 
-          label="Email" 
-          type="email" 
-          placeholder="you@company.com" 
+        <AuthField
+          label="Email"
+          type="email"
+          placeholder="you@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required

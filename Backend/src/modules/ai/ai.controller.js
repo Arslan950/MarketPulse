@@ -1,8 +1,9 @@
-import { ApiResponse } from "../utils/api-response.js"
-import { ApiError } from "../utils/api-error.js"
-import { asyncHandler } from "../utils/async-handler.js"
-import { Product } from "../models/product.model.js";
-import { Business } from "../models/business.model.js";
+import { ApiResponse } from "../../utils/api-response.js"
+import { ApiError } from "../../utils/api-error.js"
+import { asyncHandler } from "../../utils/async-handler.js"
+import { Product } from "../inventory/product.model.js";
+import { Business } from "../business/business.model.js";
+import { env } from "../../config/env.js";
 import Groq from "groq-sdk";
 import axios from "axios"
 
@@ -10,7 +11,7 @@ const conversationHistories = new Map();
 
 const MAX_HISTORY = 10;
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const groq = new Groq({ apiKey: env.groqApiKey });
 
 async function getGroqChatCompletion(systemPrompt, conversationHistory) {
     return groq.chat.completions.create({
@@ -18,7 +19,7 @@ async function getGroqChatCompletion(systemPrompt, conversationHistory) {
             { role: "system", content: systemPrompt },
             ...conversationHistory,
         ],
-        model: "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
         temperature: 0.7,
         max_tokens: 1024,
         top_p: 0.95,
@@ -33,7 +34,7 @@ async function getGroqPriceSuggestion(systemPrompt) {
                 content: systemPrompt,
             },
         ],
-        model: "llama-3.1-8b-instant",
+        model: "openai/gpt-oss-120b",
         temperature: 0.4,
         max_tokens: 150,
         top_p: 0.9,
@@ -48,7 +49,7 @@ async function getGroqTrendingSuggestion(systemPrompt) {
                 content: systemPrompt,
             },
         ],
-        model: "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
         temperature: 0.2,
         max_tokens: 1024,
     })
@@ -61,7 +62,7 @@ async function fetchImages(names) {
                 `https://api.pexels.com/v1/search?query=${encodeURIComponent(itemsName)}&per_page=1&orientation=landscape`,
                 {
                     headers: {
-                        Authorization: process.env.PEXELS_API_KEY
+                        Authorization: env.pexelsApiKey,
                     }
                 }
             );
@@ -280,7 +281,7 @@ const trendingItemsSuggestion = asyncHandler(async (req, res) => {
     const bCategory = businessInfo.category || "General Retail";
     const bDesc = businessInfo.description || "A retail business looking for new inventory.";
 
-const systemPrompt = `You are an automated Business Trend Forecaster API.
+    const systemPrompt = `You are an automated Business Trend Forecaster API.
 Your job is to analyze the business and return EXACTLY 8 trending, revenue-generating offerings.
 
 BUSINESS:

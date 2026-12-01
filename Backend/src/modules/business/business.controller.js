@@ -1,7 +1,7 @@
-import { ApiResponse } from "../utils/api-response.js"
-import { ApiError } from "../utils/api-error.js"
-import { asyncHandler } from "../utils/async-handler.js"
-import { Business } from "../models/business.model.js"
+import { ApiResponse } from "../../utils/api-response.js"
+import { ApiError } from "../../utils/api-error.js"
+import { asyncHandler } from "../../utils/async-handler.js"
+import { Business } from "./business.model.js"
 
 const setBusinessInfo = asyncHandler(async (req, res) => {
     const { profilePicture, businessName, description, category ,  website , location } = req.body;
@@ -39,7 +39,7 @@ const getBusinessInfo = asyncHandler(async (req, res) => {
     const business = await Business.findOne({ owner: req.user._id });
 
     if (!business) {
-        throw new ApiError(401, "Unable to find user")
+        throw new ApiError(404, "Business profile not found")
     }
 
     return res

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
+import api from '../lib/axiosInstance';
+import { getApiErrorMessage } from '../lib/errorHandler';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -20,12 +21,6 @@ import {
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 
-const PRODUCT_LIST_ENDPOINTS = [
-  'http://localhost:3000/api/v1/inventory/product-list',
-  'http://localhost:3000/api/v1/inventory/products-list',
-];
-const CART_SELL_API_URL = 'http://localhost:3000/api/v1/sales/cart-sell';
-const ACCESS_TOKEN_STORAGE_KEY = 'marketpulse-access-token';
 
 const DEFAULT_PRODUCT_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="22" fill="#0f172a"/><path d="M30 37h60a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8H30a8 8 0 0 1-8-8V45a8 8 0 0 1 8-8Z" fill="#111827" stroke="#334155" stroke-width="4"/><path d="M32 75l17-16 13 12 16-20 20 24H32Z" fill="#10b981" opacity=".78"/><circle cx="45" cy="50" r="6" fill="#f8fafc" opacity=".86"/></svg>'
@@ -54,21 +49,12 @@ const formatCurrency = (value, options = {}) =>
 
 const formatReceiptAmount = (value) => `INR ${Number(value || 0).toFixed(2)}`;
 
-const getRequestConfig = () => {
-  const accessToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-
-  return {
-    withCredentials: true,
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-  };
-};
 
 const getErrorMessage = (error, fallback) => {
   if (error?.response?.status === 401) {
     return 'Your session has expired. Please log in again and try billing once more.';
   }
-
-  return error?.response?.data?.message || fallback;
+  return getApiErrorMessage(error, fallback);
 };
 
 const humanizeKey = (key) =>
@@ -283,51 +269,39 @@ export function Billing() {
   const [lastReceipt, setLastReceipt] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
-  const fetchInventory = async ({ silent = false } = {}) => {
-    if (silent) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
+const fetchInventory = async ({ silent = false } = {}) => {
+  if (silent) {
+    setIsRefreshing(true);
+  } else {
+    setIsLoading(true);
+  }
 
-    setLoadError('');
+  setLoadError('');
 
-    let latestError;
+  try {
+    const response = await api.get('/inventory/products-list');
+    const normalizedProducts = extractProducts(response).map(normalizeProduct);
 
-    for (const endpoint of PRODUCT_LIST_ENDPOINTS) {
-      try {
-        const response = await axios.get(endpoint, getRequestConfig());
-        const normalizedProducts = extractProducts(response).map(normalizeProduct);
-
-        setProducts(normalizedProducts.filter((product) => product.id));
-        setCart((currentCart) =>
-          currentCart
-            .map((cartItem) => {
-              const freshProduct = normalizedProducts.find((product) => product.id === cartItem.id);
-
-              if (!freshProduct) return null;
-
-              return {
-                ...freshProduct,
-                quantity: Math.min(cartItem.quantity, freshProduct.stockQuantity),
-              };
-            })
-            .filter((cartItem) => cartItem && cartItem.quantity > 0)
-        );
-        latestError = null;
-        break;
-      } catch (error) {
-        latestError = error;
-      }
-    }
-
-    if (latestError) {
-      setLoadError(getErrorMessage(latestError, 'Unable to fetch inventory items right now.'));
-    }
-
+    setProducts(normalizedProducts.filter((product) => product.id));
+    setCart((currentCart) =>
+      currentCart
+        .map((cartItem) => {
+          const freshProduct = normalizedProducts.find((product) => product.id === cartItem.id);
+          if (!freshProduct) return null;
+          return {
+            ...freshProduct,
+            quantity: Math.min(cartItem.quantity, freshProduct.stockQuantity),
+          };
+        })
+        .filter((cartItem) => cartItem && cartItem.quantity > 0)
+    );
+  } catch (error) {
+    setLoadError(getErrorMessage(error, 'Unable to fetch inventory items right now.'));
+  } finally {
     setIsLoading(false);
     setIsRefreshing(false);
-  };
+  }
+};
 
   useEffect(() => {
     fetchInventory();
@@ -459,7 +433,7 @@ export function Billing() {
     setPageMessage(null);
 
     try {
-      const response = await axios.post(CART_SELL_API_URL, requestPayload, getRequestConfig());
+      const response = await api.post('/sales/cart-sell', requestPayload);
       const sale = response?.data?.data || {};
       const saleItems = Array.isArray(sale.items) && sale.items.length > 0
         ? sale.items.map((item) => ({

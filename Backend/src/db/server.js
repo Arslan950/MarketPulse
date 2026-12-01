@@ -1,5 +1,6 @@
 import mongoose from "mongoose"
 import dns from "dns"
+import { env } from "../config/env.js";
 
 dns.setServers([
     '1.1.1.1',
@@ -8,7 +9,7 @@ dns.setServers([
 
 const connectDB = async () => {
     try {
-        await mongoose.connect(process.env.MONGO_URI);
+        await mongoose.connect(env.mongoUri);
         console.log("✅ Connected to DB");
     } catch (error) {
         console.log("❌ Connection Failed",error);

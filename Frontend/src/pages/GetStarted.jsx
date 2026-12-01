@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Check, Globe, ImagePlus, LocateIcon, SkipForward, LayoutGrid, ChevronDown } from 'lucide-react';
+import { Building2, Check, Globe, ImagePlus, LocateIcon, SkipForward } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Button } from '../components/Button';
@@ -16,8 +15,9 @@ import {
   SelectGroup,
   SelectLabel,
 } from '../components/Select';
-
-const ACCESS_TOKEN_STORAGE_KEY = 'marketpulse-access-token';
+import api from '../lib/axiosInstance';
+import { getApiErrorMessage } from '../lib/errorHandler';
+import { useAuthStore } from '../store/AuthStore';
 
 const initialFormData = {
   businessName: '',
@@ -25,11 +25,13 @@ const initialFormData = {
   category: '',
   website: '',
   profilePicture: '',
-  location: ''
+  location: '',
 };
 
 export function GetStarted() {
   const navigate = useNavigate();
+  const updateBusinessInStore = useAuthStore((state) => state.updateBusinessInStore);
+
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -49,6 +51,11 @@ export function GetStarted() {
   };
 
   const handleNext = () => {
+    if (!formData.category) {
+      setErrorMessage('Please select a business category.');
+      return;
+    }
+
     setErrorMessage('');
     setStep(2);
   };
@@ -87,23 +94,13 @@ export function GetStarted() {
     setIsSubmitting(true);
 
     try {
-      const accessToken = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-
-      await axios.post(
-        `http://localhost:3000/api/v1/business/set-info`,
-        formData,
-        {
-          withCredentials: true,
-          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-        },
-      );
-
+      const response = await api.post('/business/set-info', formData);
+      const savedBusiness = response.data?.data?.business || formData;
+      updateBusinessInStore(savedBusiness);
       navigate('/dashboard');
     } catch (error) {
       setErrorMessage(
-        error.response?.data?.message ||
-        error.message ||
-        'Unable to save your business information right now.',
+        getApiErrorMessage(error, 'Unable to save your business information right now.'),
       );
     } finally {
       setIsSubmitting(false);
@@ -124,10 +121,11 @@ export function GetStarted() {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-500">
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-full border ${step >= 1
-                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-500'
-                : 'border-border bg-background text-muted-foreground'
-                }`}
+              className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                step >= 1
+                  ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-500'
+                  : 'border-border bg-background text-muted-foreground'
+              }`}
             >
               1
             </span>
@@ -136,10 +134,11 @@ export function GetStarted() {
           <div className="h-px flex-1 bg-border" />
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-500">
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-full border ${step >= 2
-                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-500'
-                : 'border-border bg-background text-muted-foreground'
-                }`}
+              className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                step >= 2
+                  ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-500'
+                  : 'border-border bg-background text-muted-foreground'
+              }`}
             >
               2
             </span>
@@ -148,7 +147,13 @@ export function GetStarted() {
         </div>
 
         {step === 1 ? (
-          <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); handleNext(); }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleNext();
+            }}
+          >
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
@@ -158,7 +163,10 @@ export function GetStarted() {
               {/* Row 1: Business Name + Category */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label htmlFor="businessName" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <label
+                    htmlFor="businessName"
+                    className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                  >
                     Business Name
                   </label>
                   <div className="relative">
@@ -190,87 +198,87 @@ export function GetStarted() {
                     </SelectTrigger>
                     <SelectContent className="max-h-72 overflow-y-auto rounded-2xl border border-border bg-card shadow-xl">
                       <SelectGroup>
-                        <SelectLabel>Retail & Commerce</SelectLabel>
-                        <SelectItem value="Retail & E-commerce">Retail & E-commerce</SelectItem>
-                        <SelectItem value="Clothing & Apparel">Clothing & Apparel</SelectItem>
-                        <SelectItem value="Luxury & Jewellery">Luxury & Jewellery</SelectItem>
+                        <SelectLabel>Retail &amp; Commerce</SelectLabel>
+                        <SelectItem value="Retail & E-commerce">Retail &amp; E-commerce</SelectItem>
+                        <SelectItem value="Clothing & Apparel">Clothing &amp; Apparel</SelectItem>
+                        <SelectItem value="Luxury & Jewellery">Luxury &amp; Jewellery</SelectItem>
                         <SelectItem value="Footwear">Footwear</SelectItem>
-                        <SelectItem value="Grocery & Supermarket">Grocery & Supermarket</SelectItem>
-                        <SelectItem value="Pharmacy & Wellness">Pharmacy & Wellness</SelectItem>
-                        <SelectItem value="Home & Furniture">Home & Furniture</SelectItem>
-                        <SelectItem value="Sports & Outdoors">Sports & Outdoors</SelectItem>
-                        <SelectItem value="Books & Stationery">Books & Stationery</SelectItem>
-                        <SelectItem value="Toys & Kids">Toys & Kids</SelectItem>
+                        <SelectItem value="Grocery & Supermarket">Grocery &amp; Supermarket</SelectItem>
+                        <SelectItem value="Pharmacy & Wellness">Pharmacy &amp; Wellness</SelectItem>
+                        <SelectItem value="Home & Furniture">Home &amp; Furniture</SelectItem>
+                        <SelectItem value="Sports & Outdoors">Sports &amp; Outdoors</SelectItem>
+                        <SelectItem value="Books & Stationery">Books &amp; Stationery</SelectItem>
+                        <SelectItem value="Toys & Kids">Toys &amp; Kids</SelectItem>
                       </SelectGroup>
                       <SelectGroup>
                         <SelectLabel>Technology</SelectLabel>
-                        <SelectItem value="Electronics & Gadgets">Electronics & Gadgets</SelectItem>
-                        <SelectItem value="Software & SaaS">Software & SaaS</SelectItem>
-                        <SelectItem value="Telecom & Networking">Telecom & Networking</SelectItem>
-                        <SelectItem value="IT Services & Consulting">IT Services & Consulting</SelectItem>
+                        <SelectItem value="Electronics & Gadgets">Electronics &amp; Gadgets</SelectItem>
+                        <SelectItem value="Software & SaaS">Software &amp; SaaS</SelectItem>
+                        <SelectItem value="Telecom & Networking">Telecom &amp; Networking</SelectItem>
+                        <SelectItem value="IT Services & Consulting">IT Services &amp; Consulting</SelectItem>
                         <SelectItem value="Cybersecurity">Cybersecurity</SelectItem>
-                        <SelectItem value="AI & Machine Learning">AI & Machine Learning</SelectItem>
-                        <SelectItem value="Hardware & Components">Hardware & Components</SelectItem>
-                        <SelectItem value="Gaming & Esports">Gaming & Esports</SelectItem>
+                        <SelectItem value="AI & Machine Learning">AI &amp; Machine Learning</SelectItem>
+                        <SelectItem value="Hardware & Components">Hardware &amp; Components</SelectItem>
+                        <SelectItem value="Gaming & Esports">Gaming &amp; Esports</SelectItem>
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>Food & Beverage</SelectLabel>
-                        <SelectItem value="Restaurant & Café">Restaurant & Café</SelectItem>
+                        <SelectLabel>Food &amp; Beverage</SelectLabel>
+                        <SelectItem value="Restaurant & Café">Restaurant &amp; Café</SelectItem>
                         <SelectItem value="Cloud Kitchen">Cloud Kitchen</SelectItem>
-                        <SelectItem value="Bakery & Confectionery">Bakery & Confectionery</SelectItem>
-                        <SelectItem value="Beverages & Drinks">Beverages & Drinks</SelectItem>
-                        <SelectItem value="Food Processing & FMCG">Food Processing & FMCG</SelectItem>
-                        <SelectItem value="Catering & Events">Catering & Events</SelectItem>
+                        <SelectItem value="Bakery & Confectionery">Bakery &amp; Confectionery</SelectItem>
+                        <SelectItem value="Beverages & Drinks">Beverages &amp; Drinks</SelectItem>
+                        <SelectItem value="Food Processing & FMCG">Food Processing &amp; FMCG</SelectItem>
+                        <SelectItem value="Catering & Events">Catering &amp; Events</SelectItem>
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>Health & Wellness</SelectLabel>
-                        <SelectItem value="Healthcare & Clinics">Healthcare & Clinics</SelectItem>
-                        <SelectItem value="Fitness & Gym">Fitness & Gym</SelectItem>
+                        <SelectLabel>Health &amp; Wellness</SelectLabel>
+                        <SelectItem value="Healthcare & Clinics">Healthcare &amp; Clinics</SelectItem>
+                        <SelectItem value="Fitness & Gym">Fitness &amp; Gym</SelectItem>
                         <SelectItem value="Mental Health">Mental Health</SelectItem>
-                        <SelectItem value="Beauty & Cosmetics">Beauty & Cosmetics</SelectItem>
-                        <SelectItem value="Ayurveda & Herbal">Ayurveda & Herbal</SelectItem>
-                        <SelectItem value="Dental & Optical">Dental & Optical</SelectItem>
+                        <SelectItem value="Beauty & Cosmetics">Beauty &amp; Cosmetics</SelectItem>
+                        <SelectItem value="Ayurveda & Herbal">Ayurveda &amp; Herbal</SelectItem>
+                        <SelectItem value="Dental & Optical">Dental &amp; Optical</SelectItem>
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>Finance & Legal</SelectLabel>
-                        <SelectItem value="Banking & Finance">Banking & Finance</SelectItem>
+                        <SelectLabel>Finance &amp; Legal</SelectLabel>
+                        <SelectItem value="Banking & Finance">Banking &amp; Finance</SelectItem>
                         <SelectItem value="Insurance">Insurance</SelectItem>
-                        <SelectItem value="Accounting & Taxation">Accounting & Taxation</SelectItem>
+                        <SelectItem value="Accounting & Taxation">Accounting &amp; Taxation</SelectItem>
                         <SelectItem value="Legal Services">Legal Services</SelectItem>
-                        <SelectItem value="Investment & Fintech">Investment & Fintech</SelectItem>
-                        <SelectItem value="Real Estate & Property">Real Estate & Property</SelectItem>
+                        <SelectItem value="Investment & Fintech">Investment &amp; Fintech</SelectItem>
+                        <SelectItem value="Real Estate & Property">Real Estate &amp; Property</SelectItem>
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>Education & Training</SelectLabel>
-                        <SelectItem value="School & College">School & College</SelectItem>
-                        <SelectItem value="EdTech & E-learning">EdTech & E-learning</SelectItem>
-                        <SelectItem value="Tutoring & Coaching">Tutoring & Coaching</SelectItem>
+                        <SelectLabel>Education &amp; Training</SelectLabel>
+                        <SelectItem value="School & College">School &amp; College</SelectItem>
+                        <SelectItem value="EdTech & E-learning">EdTech &amp; E-learning</SelectItem>
+                        <SelectItem value="Tutoring & Coaching">Tutoring &amp; Coaching</SelectItem>
                         <SelectItem value="Skill Development">Skill Development</SelectItem>
                         <SelectItem value="Corporate Training">Corporate Training</SelectItem>
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>Media & Creative</SelectLabel>
-                        <SelectItem value="Marketing & Advertising">Marketing & Advertising</SelectItem>
-                        <SelectItem value="Media & Publishing">Media & Publishing</SelectItem>
-                        <SelectItem value="Photography & Film">Photography & Film</SelectItem>
-                        <SelectItem value="Design & Creative Agency">Design & Creative Agency</SelectItem>
-                        <SelectItem value="Music & Entertainment">Music & Entertainment</SelectItem>
-                        <SelectItem value="Social Media & Influencer">Social Media & Influencer</SelectItem>
+                        <SelectLabel>Media &amp; Creative</SelectLabel>
+                        <SelectItem value="Marketing & Advertising">Marketing &amp; Advertising</SelectItem>
+                        <SelectItem value="Media & Publishing">Media &amp; Publishing</SelectItem>
+                        <SelectItem value="Photography & Film">Photography &amp; Film</SelectItem>
+                        <SelectItem value="Design & Creative Agency">Design &amp; Creative Agency</SelectItem>
+                        <SelectItem value="Music & Entertainment">Music &amp; Entertainment</SelectItem>
+                        <SelectItem value="Social Media & Influencer">Social Media &amp; Influencer</SelectItem>
                       </SelectGroup>
                       <SelectGroup>
                         <SelectLabel>Services</SelectLabel>
-                        <SelectItem value="Logistics & Delivery">Logistics & Delivery</SelectItem>
-                        <SelectItem value="Travel & Tourism">Travel & Tourism</SelectItem>
-                        <SelectItem value="Hospitality & Hotels">Hospitality & Hotels</SelectItem>
-                        <SelectItem value="Automotive & Transport">Automotive & Transport</SelectItem>
-                        <SelectItem value="Construction & Engineering">Construction & Engineering</SelectItem>
-                        <SelectItem value="Manufacturing & Industry">Manufacturing & Industry</SelectItem>
-                        <SelectItem value="Agriculture & Farming">Agriculture & Farming</SelectItem>
-                        <SelectItem value="Cleaning & Facility">Cleaning & Facility</SelectItem>
+                        <SelectItem value="Logistics & Delivery">Logistics &amp; Delivery</SelectItem>
+                        <SelectItem value="Travel & Tourism">Travel &amp; Tourism</SelectItem>
+                        <SelectItem value="Hospitality & Hotels">Hospitality &amp; Hotels</SelectItem>
+                        <SelectItem value="Automotive & Transport">Automotive &amp; Transport</SelectItem>
+                        <SelectItem value="Construction & Engineering">Construction &amp; Engineering</SelectItem>
+                        <SelectItem value="Manufacturing & Industry">Manufacturing &amp; Industry</SelectItem>
+                        <SelectItem value="Agriculture & Farming">Agriculture &amp; Farming</SelectItem>
+                        <SelectItem value="Cleaning & Facility">Cleaning &amp; Facility</SelectItem>
                         <SelectItem value="Event Management">Event Management</SelectItem>
-                        <SelectItem value="HR & Recruitment">HR & Recruitment</SelectItem>
-                        <SelectItem value="NGO & Non-profit">NGO & Non-profit</SelectItem>
-                        <SelectItem value="Government & Public Sector">Government & Public Sector</SelectItem>
+                        <SelectItem value="HR & Recruitment">HR &amp; Recruitment</SelectItem>
+                        <SelectItem value="NGO & Non-profit">NGO &amp; Non-profit</SelectItem>
+                        <SelectItem value="Government & Public Sector">Government &amp; Public Sector</SelectItem>
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -279,7 +287,10 @@ export function GetStarted() {
 
               {/* Row 2: Description full-width */}
               <div className="space-y-2">
-                <label htmlFor="description" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <label
+                  htmlFor="description"
+                  className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                >
                   Description
                 </label>
                 <textarea
@@ -297,7 +308,10 @@ export function GetStarted() {
               {/* Row 3: Website + Location */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label htmlFor="website" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <label
+                    htmlFor="website"
+                    className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                  >
                     Website
                   </label>
                   <div className="relative">
@@ -315,7 +329,10 @@ export function GetStarted() {
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="location" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <label
+                    htmlFor="location"
+                    className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+                  >
                     Location
                   </label>
                   <div className="relative">
@@ -334,7 +351,9 @@ export function GetStarted() {
               </div>
 
               {errorMessage && (
-                <p className="text-sm text-red-500" aria-live="polite">{errorMessage}</p>
+                <p className="text-sm text-red-500" aria-live="polite">
+                  {errorMessage}
+                </p>
               )}
 
               <Button
@@ -375,9 +394,7 @@ export function GetStarted() {
                 >
                   <ImagePlus className="mb-3 h-6 w-6 text-emerald-500" />
                   <span className="text-sm font-medium text-foreground">Upload profile picture</span>
-                  <span className="mt-1 text-xs text-muted-foreground">
-                    JPG, PNG, or WEBP
-                  </span>
+                  <span className="mt-1 text-xs text-muted-foreground">JPG, PNG, or WEBP</span>
                 </label>
                 <input
                   id="profilePicture"

@@ -4,11 +4,13 @@ import axios from 'axios';
 import { Button } from '../components/Button';
 import { AuthField } from '../components/AuthField';
 import { AuthLayout } from '../components/AuthLayout';
+import { API_BASE_URL } from '../lib/axiosInstance';
+import { getApiErrorMessage } from '../lib/errorHandler';
 
 export function ResetPassword() {
-  const { token } = useParams(); 
+  const { token } = useParams();
   const navigate = useNavigate();
-  
+
   const [newPassword, setNewPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -21,18 +23,16 @@ export function ResetPassword() {
     setIsLoading(true);
 
     try {
-      const response = await axios.post(`http://localhost:3000/api/v1/auth/reset-password/${token}`, { 
-        newPassword 
-      });
+      const response = await axios.post(`${API_BASE_URL}/auth/reset-password/${token}`, { newPassword });
 
       setMessage(response.data.message || 'Password successfully changed! Redirecting to login...');
-      
+
       setTimeout(() => {
         navigate('/login');
       }, 1500);
 
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to reset password');
+      setError(getApiErrorMessage(err, 'Failed to reset password'));
     } finally {
       setIsLoading(false);
     }
@@ -47,11 +47,11 @@ export function ResetPassword() {
         {error && <div className="p-3 text-sm text-red-500 rounded-lg bg-red-50">{error}</div>}
         {message && <div className="p-3 text-sm rounded-lg text-emerald-600 bg-emerald-50">{message}</div>}
 
-        <AuthField 
-          label="New Password" 
-          type="password" 
+        <AuthField
+          label="New Password"
+          type="password"
           allowPasswordToggle
-          placeholder="••••••••" 
+          placeholder="••••••••"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           required
